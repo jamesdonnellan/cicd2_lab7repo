@@ -1,34 +1,30 @@
-# Lab 7 CICD2 - Using RabbitMQ
+# Lab 8 - RabbitMQ Fanout and Topic Routing
 
-# What is the difference between a producer, a queue and a consumer?
-- Producer sends messages.
-- Queue stores messages.
-- Consumer receives and processes messages.
+![Fanout queues](images/lab8_fanout_queues.png)
+![Topic queues](images/lab8_topic_bindings.png)
 
-# When the worker was stopped, why did the Ready count increase? 
-- Messages were being published but no consumer was available to process them.
 
-# What changed in RabbitMQ Management while the worker was processing a message? 
-- Consumers became 1.
-- Unacknowledged became 1.
-- Ready decreased.
+What is the difference between two consumers sharing one queue and two subscriber queues bound to a fanout exchange?
 
-# What does HTTP 202 Accepted tell the client, and what does it not guarantee? 
-- The request was accepted for processing.
-- It does not guarantee the work has completed successfully.
+Two consumers on one queue compete, so each message goes to only one of them and they share the work. With two queues bound to a fanout exchange, each queue gets its own copy of every message, so both services receive every event.
 
-# Why is await useful when a FastAPI endpoint communicates with RabbitMQ? 
-- The FastAPI endpoint can wait for RabbitMQ without blocking the event loop.
 
-# What changed when you set prefetch_count=2? Did the worker actually process two orders at the same time? 
-- RabbitMQ could send two unacknowledged messages to the worker.
-- The worker still processed them one at a time.
+When Analytics was stopped, what happened to its Ready count and to Notification processing? 
 
-# With two consumers using prefetch_count=1, what did the Consumers and Unacknowledged counts show? 
-- 2
+The Analytics Ready count rose to 1 because the event waited in its queue with no consumer. Notification kept receiving and processing events normally. When Analytics restarted, it received the waiting event and its Ready count dropped back to 0.
 
-# What happened when one worker stopped before acknowledging an order? Why can the same message be delivered twice? 
-- RabbitMQ requeued the message and another consumer could receive it.
 
-# In your own words, what does an event loop do while an async function is awaiting a network operation? 
-- When an async function is waiting for something from the network, the event loop switches to other tasks instead of waiting around. When the response arrives, it goes back and continues where it left off.
+What is the difference between order.* and order.#? Give an example that matches one but not the other. 
+
+`*` matches exactly one word, while `#` matches zero or more words.
+order.created.online matches order.# but not order.*, because it has two words after order..
+
+Why did the event_listener.py program work for different queues without new Python code? 
+
+The queue name is passed in as a command-line argument, and the program only prints the routing key and body. Which messages reach each queue is decided by the exchange and bindings in RabbitMQ.
+
+
+What is a poison message, and why does dead lettering require a configured route? 
+
+A poison message is one that fails every time it is processed, for example malformed JSON, so retrying it forever would loop endlessly. RabbitMQ can't tell that a message is poison, so the consumer has to reject it. 
+It only reaches a dead-letter queue if the main queue has a dead-letter exchange configured and bound to a queue, because a dead-letter queue is not created automatically.
